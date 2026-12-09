@@ -194,6 +194,7 @@ let day = 1, page = "att";
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 
+const byName = (a,b) => a.name.localeCompare(b.name, "ko");
 const k = (p, type) => `d${day}-${type}-${p.no}`;
 const present = p => !(p.skip||[]).includes(day);
 const ridesBus = p => p.bus === "Y" || (p.bus === "SEOUL" && day === 1);
@@ -207,7 +208,7 @@ function row(p, type, opts={}){
                      : `<span class="call none"></span>`;
   return `<div class="${cls}" data-key="${opts.excluded?"":key}">
     <div class="box">${CHECK}</div>
-    <div class="no">${p.no}</div>
+    <div class="no">${opts.idx ?? ""}</div>
     <div class="who"><div class="name">${p.name}${tags}</div>${t?`<div class="time">${t} 확인</div>`:""}</div>
     ${call}
   </div>`;
@@ -222,16 +223,16 @@ function setSummary(prefix, done, total){
 
 function render(){
   // ── 전체 출석
-  const attTarget = PEOPLE.filter(present);
+  const attTarget = PEOPLE.filter(present).sort(byName);
   const attBus = attTarget.filter(p => p.bus !== "N");
   const attSep = attTarget.filter(p => p.bus === "N");
-  const absent = PEOPLE.filter(p => !present(p));
+  const absent = PEOPLE.filter(p => !present(p)).sort(byName);
 
   document.getElementById("attBusList").innerHTML =
-    attBus.map(p => row(p,"att",{tags: p.bus==="SEOUL" ? [["seoul","서울 퇴소"]] : []})).join("");
+    attBus.map((p,i) => row(p,"att",{idx:i+1, tags: p.bus==="SEOUL" ? [["seoul","서울 퇴소"]] : []})).join("");
   document.getElementById("attSepList").innerHTML =
-    attSep.map(p => row(p,"att",{sep:true, tags:[["sep","별도 합류"]]})).join("") +
-    absent.map(p => row(p,"att",{excluded:true, tags:[["off",`${day}일차 미참여`]]})).join("") ||
+    attSep.map((p,i) => row(p,"att",{idx:i+1, sep:true, tags:[["sep","별도 합류"]]})).join("") +
+    absent.map((p,i) => row(p,"att",{idx:attSep.length+i+1, excluded:true, tags:[["off",`${day}일차 미참여`]]})).join("") ||
     `<div class="empty">없음</div>`;
   document.getElementById("attBusCnt").textContent = attBus.length+"명";
   document.getElementById("attSepCnt").textContent = attSep.length+"명";
@@ -241,16 +242,16 @@ function render(){
   document.getElementById("tabAtt").textContent = `${attDone}/${attTarget.length}`;
 
   // ── 버스 탑승
-  const riders = PEOPLE.filter(p => present(p) && ridesBus(p));
-  const offBus = PEOPLE.filter(p => !(present(p) && ridesBus(p)));
+  const riders = PEOPLE.filter(p => present(p) && ridesBus(p)).sort(byName);
+  const offBus = PEOPLE.filter(p => !(present(p) && ridesBus(p))).sort(byName);
 
   document.getElementById("busList").innerHTML =
-    riders.map(p => row(p,"bus",{tags: p.bus==="SEOUL" ? [["seoul","서울 퇴소"]] : []})).join("");
-  document.getElementById("busOffList").innerHTML = offBus.map(p => {
+    riders.map((p,i) => row(p,"bus",{idx:i+1, tags: p.bus==="SEOUL" ? [["seoul","서울 퇴소"]] : []})).join("");
+  document.getElementById("busOffList").innerHTML = offBus.map((p,i) => {
     let tag = ["sep","별도 합류"];
     if (!present(p)) tag = ["off",`${day}일차 미참여`];
     else if (p.bus === "SEOUL") tag = ["seoul","서울 퇴소"];
-    return row(p,"bus",{excluded:true, sep: tag[0]==="sep", tags:[tag]});
+    return row(p,"bus",{idx:i+1, excluded:true, sep: tag[0]==="sep", tags:[tag]});
   }).join("") || `<div class="empty">없음</div>`;
 
   const busDone = riders.filter(p => state[k(p,"bus")]).length;
@@ -258,7 +259,7 @@ function render(){
   document.getElementById("tabBus").textContent = `${busDone}/${riders.length}`;
 
   document.getElementById("busLabel").textContent = day===1 ? "출발 버스 탑승 (춘천 → 파주)" : "귀가 버스 탑승 (합정 → 춘천)";
-  const sepNames = PEOPLE.filter(p => p.bus==="N" && present(p)).map(p=>p.name).join(", ");
+  const sepNames = [...PEOPLE].sort(byName).filter(p => p.bus==="N" && present(p)).map(p=>p.name).join(", ");
   document.getElementById("busNote").innerHTML = day===1
     ? `집결 <b>12.10(목) 09:30 강원문화재단</b> · 별도 합류 ${sepNames}`
     : `별도 이동 ${sepNames}`;
